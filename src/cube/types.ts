@@ -2,13 +2,20 @@ export type CubeSize = 2 | 3;
 
 export type Face = 'U' | 'D' | 'L' | 'R' | 'F' | 'B';
 
+export type SliceFace = 'M' | 'E' | 'S';
+
+export type MoveFace = Face | SliceFace;
+
 export type Move =
   | 'U' | "U'"
   | 'D' | "D'"
   | 'L' | "L'"
   | 'R' | "R'"
   | 'F' | "F'"
-  | 'B' | "B'";
+  | 'B' | "B'"
+  | 'M' | "M'"
+  | 'E' | "E'"
+  | 'S' | "S'";
 
 export type StickerColor = 'W' | 'Y' | 'O' | 'R' | 'G' | 'B' | 'K';
 
@@ -32,9 +39,9 @@ export interface CubieState {
 
 export interface MoveInfo {
   move: Move;
-  face: Face;
+  face: MoveFace;
   axis: 'x' | 'y' | 'z';
-  layer: number; // +1 or -1
+  layer: number; // +1, 0 (middle slice), or -1
   angle: number; // +Math.PI/2 or -Math.PI/2 in Three.js right-handed coordinates
   label: string;
   kidName: string;
@@ -121,6 +128,39 @@ export const FACE_META: Record<
     badgeBg: '#FFEDD5',
     badgeText: '#9A3412',
     border: '#FB923C',
+  },
+};
+
+export const SLICE_META: Record<
+  SliceFace,
+  {
+    nameVi: string;
+    badgeBg: string;
+    badgeText: string;
+    border: string;
+    accent: string;
+  }
+> = {
+  M: {
+    nameVi: 'Giữa Dọc',
+    badgeBg: '#F3E8FF',
+    badgeText: '#6B21A8',
+    border: '#C084FC',
+    accent: '#A855F7',
+  },
+  E: {
+    nameVi: 'Giữa Ngang',
+    badgeBg: '#E0F2FE',
+    badgeText: '#075985',
+    border: '#38BDF8',
+    accent: '#0EA5E9',
+  },
+  S: {
+    nameVi: 'Giữa Đứng',
+    badgeBg: '#FCE7F3',
+    badgeText: '#9D174D',
+    border: '#F472B6',
+    accent: '#EC4899',
   },
 };
 
@@ -269,8 +309,82 @@ export const MOVE_INFO: Record<Move, MoveInfo> = {
     faceColorHex: '#2979FF',
     faceNameVi: 'Mặt Sau',
   },
+  // Middle slice moves (3x3)
+  M: {
+    move: 'M',
+    face: 'M',
+    axis: 'x',
+    layer: 0,
+    angle: Math.PI / 2, // Same direction as L (downward in front)
+    label: 'M',
+    kidName: 'Giữa dọc xuống',
+    directionHint: 'Kéo dãy Giữa Dọc xoay xuống dưới (cùng chiều mặt Trái)',
+    faceColorHex: '#A855F7',
+    faceNameVi: 'Dãy Giữa Dọc',
+  },
+  "M'": {
+    move: "M'",
+    face: 'M',
+    axis: 'x',
+    layer: 0,
+    angle: -Math.PI / 2, // Same direction as R (upward in front)
+    label: "M'",
+    kidName: 'Giữa dọc lên',
+    directionHint: 'Đẩy dãy Giữa Dọc xoay lên trên (cùng chiều mặt Phải)',
+    faceColorHex: '#A855F7',
+    faceNameVi: 'Dãy Giữa Dọc',
+  },
+  E: {
+    move: 'E',
+    face: 'E',
+    axis: 'y',
+    layer: 0,
+    angle: Math.PI / 2, // Same direction as D (rightward in front)
+    label: 'E',
+    kidName: 'Giữa ngang sang phải',
+    directionHint: 'Xoay dãy Giữa Ngang sang bên phải (cùng chiều mặt Dưới)',
+    faceColorHex: '#0EA5E9',
+    faceNameVi: 'Dãy Giữa Ngang',
+  },
+  "E'": {
+    move: "E'",
+    face: 'E',
+    axis: 'y',
+    layer: 0,
+    angle: -Math.PI / 2, // Same direction as U (leftward in front)
+    label: "E'",
+    kidName: 'Giữa ngang sang trái',
+    directionHint: 'Xoay dãy Giữa Ngang sang bên trái (cùng chiều mặt Trên)',
+    faceColorHex: '#0EA5E9',
+    faceNameVi: 'Dãy Giữa Ngang',
+  },
+  S: {
+    move: 'S',
+    face: 'S',
+    axis: 'z',
+    layer: 0,
+    angle: -Math.PI / 2, // Same direction as F (clockwise from front)
+    label: 'S',
+    kidName: 'Giữa đứng sang phải',
+    directionHint: 'Xoay dãy Giữa Đứng theo chiều kim đồng hồ (cùng chiều mặt Trước)',
+    faceColorHex: '#EC4899',
+    faceNameVi: 'Dãy Giữa Đứng',
+  },
+  "S'": {
+    move: "S'",
+    face: 'S',
+    axis: 'z',
+    layer: 0,
+    angle: Math.PI / 2, // Counter-clockwise from front
+    label: "S'",
+    kidName: 'Giữa đứng sang trái',
+    directionHint: 'Xoay dãy Giữa Đứng ngược chiều kim đồng hồ',
+    faceColorHex: '#EC4899',
+    faceNameVi: 'Dãy Giữa Đứng',
+  },
 };
 
 export const ALL_MOVES: Move[] = [
   'U', "U'", 'D', "D'", 'L', "L'", 'R', "R'", 'F', "F'", 'B', "B'",
+  'M', "M'", 'E', "E'", 'S', "S'",
 ];

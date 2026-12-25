@@ -397,6 +397,8 @@ export const LearnMode: React.FC<LearnModeProps> = ({
                 highlightedMove={expectedMove}
                 disabled={isDemoPlaying || isRevertingWrong || isFinished}
                 compact
+                size={lesson.size}
+                showMiddleSlices={false}
               />
             </div>
 

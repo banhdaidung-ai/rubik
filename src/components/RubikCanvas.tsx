@@ -136,7 +136,7 @@ function buildHintVisual(move: Move, size: CubeSize, spacing: number): THREE.Gro
   coneMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
   arrowGroup.add(coneMesh);
 
-  const faceSign = info.layer; // +1 or -1
+  const faceSign = info.layer === 0 ? 1 : info.layer; // +1 or -1 (place middle-slice arrow outside +face)
   const outDist = size === 2 ? spacing * 1.18 : spacing * 1.66;
   arrowGroup.position.set(0, 0, faceSign * (outDist - Math.abs(layerOffset)));
 
@@ -547,8 +547,8 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
           return null;
         }
 
-        // Only outer layers (-1 or +1) are standard Rubik face moves
-        if (coord === 0) return null;
+        // Allow middle slice (coord === 0) on 3x3 cubes (M, E, S moves)
+        if (coord === 0 && sizeRef.current !== 3) return null;
 
         // Match against MOVE_INFO
         const desiredAngleSign = rotSign > 0 ? 1 : -1;

@@ -138,7 +138,11 @@ export const PlayMode: React.FC<PlayModeProps> = ({
         return;
       }
       const key = e.key.toUpperCase();
-      if (['U', 'D', 'L', 'R', 'F', 'B'].includes(key)) {
+      const allowedKeys =
+        size === 3
+          ? ['U', 'D', 'L', 'R', 'F', 'B', 'M', 'E', 'S']
+          : ['U', 'D', 'L', 'R', 'F', 'B'];
+      if (allowedKeys.includes(key)) {
         e.preventDefault();
         const move = (e.shiftKey ? `${key}'` : key) as Move;
         applySingleUserMove(move);
@@ -146,7 +150,7 @@ export const PlayMode: React.FC<PlayModeProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [applySingleUserMove]);
+  }, [applySingleUserMove, size]);
 
   const handleChangeSize = (newSize: CubeSize) => {
     if (newSize === size) return;
@@ -524,13 +528,14 @@ export const PlayMode: React.FC<PlayModeProps> = ({
               Bảng Điều Khiển Xoay Mặt
             </h3>
             <span className="text-[11px] font-bold text-slate-400">
-              Phím tắt: U D L R F B
+              {size === 3 ? 'Phím: U D L R F B M E S' : 'Phím: U D L R F B'}
             </span>
           </div>
           <MoveControls
             onMove={(m) => applySingleUserMove(m)}
             highlightedMove={nextHintMove}
             disabled={isBusy}
+            size={size}
           />
         </div>
       </div>

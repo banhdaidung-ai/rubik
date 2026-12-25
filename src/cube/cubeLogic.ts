@@ -5,6 +5,7 @@ import type {
   CubieState,
   Face,
   Move,
+  MoveFace,
   StickerColor,
 } from './types';
 
@@ -144,6 +145,18 @@ export function isCubeSolved(cubies: CubieState[]): boolean {
   return true;
 }
 
+const FACE_AXIS: Record<MoveFace, 'x' | 'y' | 'z'> = {
+  L: 'x',
+  M: 'x',
+  R: 'x',
+  U: 'y',
+  E: 'y',
+  D: 'y',
+  F: 'z',
+  S: 'z',
+  B: 'z',
+};
+
 const OPPOSITE_FACE: Record<Face, Face> = {
   U: 'D',
   D: 'U',
@@ -154,47 +167,39 @@ const OPPOSITE_FACE: Record<Face, Face> = {
 };
 
 /**
- * Simplifies a sequence of quarter-turn moves while preserving the exact cube state.
- * Commutes opposite faces (e.g. U & D) into canonical order so cancellations cascade.
+ * Simplifies a sequence of quarter-turn moves (including M, E, S middle slices)
+ * while preserving the exact cube state.
+ * Moves sharing the same rotation axis (e.g. L/M/R, U/E/D, F/S/B) commute with each other.
  */
 export function simplifyMoves(moves: Move[]): Move[] {
-  // Convert to (face, turns in {1, 2, 3})
-  const stack: { face: Face; turns: number }[] = [];
+  // Group consecutive moves on the same axis into canonical order per layer
+  const stack: { face: MoveFace; axis: 'x' | 'y' | 'z'; turns: number }[] = [];
 
-  const pushEntry = (face: Face, turns: number) => {
+  const pushEntry = (face: MoveFace, turns: number) => {
+    const axis = FACE_AXIS[face];
     const norm = ((turns % 4) + 4) % 4;
     if (norm === 0) return;
 
-    // Bubble past opposite face if needed to check for same-face merge
-    if (
-      stack.length >= 2 &&
-      stack[stack.length - 1].face === OPPOSITE_FACE[face] &&
-      stack[stack.length - 2].face === face
-    ) {
-      const opp = stack.pop()!;
-      const prev = stack.pop()!;
-      const merged = (prev.turns + norm) % 4;
-      if (merged !== 0) {
-        stack.push({ face, turns: merged });
+    // Look backwards across contiguous moves on the same axis to merge same-face turns
+    let idx = stack.length - 1;
+    while (idx >= 0 && stack[idx].axis === axis) {
+      if (stack[idx].face === face) {
+        const merged = (stack[idx].turns + norm) % 4;
+        if (merged === 0) {
+          stack.splice(idx, 1);
+        } else {
+          stack[idx].turns = merged;
+        }
+        return;
       }
-      stack.push(opp);
-      return;
+      idx--;
     }
 
-    if (stack.length > 0 && stack[stack.length - 1].face === face) {
-      const prev = stack.pop()!;
-      const merged = (prev.turns + norm) % 4;
-      if (merged !== 0) {
-        stack.push({ face, turns: merged });
-      }
-      return;
-    }
-
-    stack.push({ face, turns: norm });
+    stack.push({ face, axis, turns: norm });
   };
 
   for (const m of moves) {
-    const face = m[0] as Face;
+    const face = m[0] as MoveFace;
     const turns = m.endsWith("'") ? 3 : 1;
     pushEntry(face, turns);
   }
