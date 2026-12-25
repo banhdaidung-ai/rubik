@@ -3,6 +3,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -14,6 +15,7 @@ import type {
   Move,
   StickerColor,
 } from '../cube/types';
+import { SoftwareRubikCanvas } from './SoftwareRubikCanvas';
 
 export interface RubikCanvasHandle {
   /** Animate a single move in 3D */
@@ -169,6 +171,8 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
     },
     ref
   ) => {
+    const [useFallback2D, setUseFallback2D] = useState(false);
+    const fallbackRef = useRef<RubikCanvasHandle | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
     const onUserMoveRef = useRef(onUserMove);
     onUserMoveRef.current = onUserMove;
@@ -325,16 +329,28 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
 
     useImperativeHandle(ref, () => ({
       animateMove: (move: Move, durationMs = 210) => {
+        if (useFallback2D) {
+          fallbackRef.current?.animateMove(move, durationMs);
+          return;
+        }
         queueRef.current.push({ move, durationMs });
       },
       syncState: (cubies: CubieState[], newSize: CubeSize) => {
+        if (useFallback2D) {
+          fallbackRef.current?.syncState(cubies, newSize);
+          return;
+        }
         rebuildCubies(cubies, newSize);
       },
       resetCamera: () => {
+        if (useFallback2D) {
+          fallbackRef.current?.resetCamera();
+          return;
+        }
         orbitRef.current.targetTheta = Math.PI / 4;
         orbitRef.current.targetPhi = Math.PI / 3.1;
       },
-    }));
+    }), [useFallback2D]);
 
     // Update 3D Hint overlay whenever hintMove or size changes
     useEffect(() => {
@@ -360,12 +376,39 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
       const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
       cameraRef.current = camera;
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      let renderer: THREE.WebGLRenderer | null = null;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          failIfMajorPerformanceCaveat: false,
+        });
+      } catch {
+        try {
+          renderer = new THREE.WebGLRenderer({
+            antialias: false,
+            alpha: true,
+            failIfMajorPerformanceCaveat: false,
+          });
+        } catch (err) {
+          console.warn('WebGL unavailable, switching to Software 3D Canvas:', err);
+          setUseFallback2D(true);
+          return;
+        }
+      }
+
+      if (!renderer || !renderer.getContext()) {
+        setUseFallback2D(true);
+        return;
+      }
+
+      const handleContextLost = (ev: Event) => {
+        ev.preventDefault();
+        setUseFallback2D(true);
+      };
+      renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       container.innerHTML = '';
@@ -627,8 +670,12 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
         renderer.setSize(w, h);
       };
 
-      const resizeObs = new ResizeObserver(handleResize);
-      resizeObs.observe(container);
+      const resizeObs =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(handleResize)
+          : null;
+      resizeObs?.observe(container);
+      window.addEventListener('resize', handleResize);
 
       let frameId = 0;
 
@@ -716,7 +763,9 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
 
       return () => {
         cancelAnimationFrame(frameId);
-        resizeObs.disconnect();
+        resizeObs?.disconnect();
+        window.removeEventListener('resize', handleResize);
+        renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointermove', onPointerMove);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
@@ -725,6 +774,20 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    if (useFallback2D) {
+      return (
+        <SoftwareRubikCanvas
+          ref={fallbackRef}
+          size={size}
+          initialCubies={initialCubies}
+          hintMove={hintMove}
+          interactive={interactive}
+          onUserMove={onUserMove}
+          className={className}
+        />
+      );
+    }
 
     return (
       <div
