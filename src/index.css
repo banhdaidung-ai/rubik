@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Nunito', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: radial-gradient(circle at 15% 15%, #fff9db 0%, #eff6ff 48%, #f0fdf4 100%);
+    color: #1e293b;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+  }
+}
+
+/* Tactile 3D Toy Button feel */
+.toy-btn {
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 110ms ease;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.16);
+}
+
+.toy-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 0 rgba(15, 23, 42, 0.18);
+  filter: brightness(1.03);
+}
+
+.toy-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+}
+
+.toy-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.toy-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 8px 24px -8px rgba(30, 41, 59, 0.12), 0 4px 0 #e2e8f0;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+.animate-float {
+  animation: floatSlow 3.2s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75), 0 4px 0 rgba(202, 138, 4, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(250, 204, 21, 0), 0 4px 0 rgba(202, 138, 4, 0.45);
+    transform: scale(1.05);
+  }
+}
+
+.hint-pulse {
+  animation: hintPulse 1.25s ease-in-out infinite;
+}
+
+/* Soft studio backdrop behind the 3D cube */
+.cube-stage-bg {
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e0f2fe 58%, #dbeafe 100%);
+}
