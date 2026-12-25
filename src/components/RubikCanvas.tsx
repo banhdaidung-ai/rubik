@@ -7,7 +7,8 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { MOVE_INFO, STICKER_HEX } from '../cube/types';
+import { STICKER_EMOJI, getThemeById } from '../cube/themes';
+import { MOVE_INFO } from '../cube/types';
 import type {
   CubeSize,
   CubieState,
@@ -33,6 +34,8 @@ interface RubikCanvasProps {
   interactive?: boolean;
   onUserMove?: (move: Move) => void;
   className?: string;
+  themeId?: string;
+  emojiEnabled?: boolean;
 }
 
 interface QueuedAnimation {
@@ -44,6 +47,27 @@ interface CubieMeshMeta {
   gx: number; // integer grid coords {-1,0,1} or {-1,1}
   gy: number;
   gz: number;
+}
+
+function createEmojiStickerTexture(
+  bgHex: string,
+  emoji: string
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 128, 128);
+  if (emoji) {
+    ctx.font = '74px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 64, 68);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
@@ -168,12 +192,20 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
       interactive = true,
       onUserMove,
       className = '',
+      themeId = 'classic',
+      emojiEnabled = false,
     },
     ref
   ) => {
     const [useFallback2D, setUseFallback2D] = useState(false);
     const fallbackRef = useRef<RubikCanvasHandle | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const themeIdRef = useRef(themeId);
+    themeIdRef.current = themeId;
+    const emojiEnabledRef = useRef(emojiEnabled);
+    emojiEnabledRef.current = emojiEnabled;
+    const bodyMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+    const stickerMatsRef = useRef<Record<StickerColor, THREE.MeshStandardMaterial> | null>(null);
     const onUserMoveRef = useRef(onUserMove);
     onUserMoveRef.current = onUserMove;
     const interactiveRef = useRef(interactive);
@@ -233,26 +265,51 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
       cubieGroupsRef.current = [];
       pivotGroup.rotation.set(0, 0, 0);
 
+      const theme = getThemeById(themeIdRef.current);
       const cubieSize = 0.96;
       const bodyGeo = new RoundedBoxGeometry(cubieSize, cubieSize, cubieSize, 4, 0.12);
       const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x1c2230,
+        color: theme.bodyHex,
         roughness: 0.42,
         metalness: 0.08,
       });
+      bodyMatRef.current = bodyMat;
 
       const stickerShape = createRoundedRectShape(0.76, 0.76, 0.11);
       const stickerGeo = new THREE.ShapeGeometry(stickerShape, 6);
+      // Normalize ShapeGeometry UVs from [-0.38..0.38] to [0..1] for CanvasTexture emojis!
+      const uvAttr = stickerGeo.attributes.uv;
+      for (let i = 0; i < uvAttr.count; i++) {
+        uvAttr.setXY(i, uvAttr.getX(i) / 0.76 + 0.5, uvAttr.getY(i) / 0.76 + 0.5);
+      }
+      uvAttr.needsUpdate = true;
+
+      const makeMat = (sc: StickerColor) => {
+        if (emojiEnabledRef.current && sc !== 'K') {
+          return new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: createEmojiStickerTexture(theme.stickers[sc], STICKER_EMOJI[sc]),
+            roughness: 0.25,
+            metalness: 0.02,
+          });
+        }
+        return new THREE.MeshStandardMaterial({
+          color: theme.stickers[sc],
+          roughness: 0.22,
+          metalness: 0.02,
+        });
+      };
 
       const stickerMats: Record<StickerColor, THREE.MeshStandardMaterial> = {
-        W: new THREE.MeshStandardMaterial({ color: STICKER_HEX.W, roughness: 0.22, metalness: 0.02 }),
-        Y: new THREE.MeshStandardMaterial({ color: STICKER_HEX.Y, roughness: 0.22, metalness: 0.02 }),
-        G: new THREE.MeshStandardMaterial({ color: STICKER_HEX.G, roughness: 0.22, metalness: 0.02 }),
-        B: new THREE.MeshStandardMaterial({ color: STICKER_HEX.B, roughness: 0.22, metalness: 0.02 }),
-        R: new THREE.MeshStandardMaterial({ color: STICKER_HEX.R, roughness: 0.22, metalness: 0.02 }),
-        O: new THREE.MeshStandardMaterial({ color: STICKER_HEX.O, roughness: 0.22, metalness: 0.02 }),
-        K: new THREE.MeshStandardMaterial({ color: STICKER_HEX.K, roughness: 0.5 }),
+        W: makeMat('W'),
+        Y: makeMat('Y'),
+        G: makeMat('G'),
+        B: makeMat('B'),
+        R: makeMat('R'),
+        O: makeMat('O'),
+        K: makeMat('K'),
       };
+      stickerMatsRef.current = stickerMats;
 
       const half = cubieSize / 2 + 0.008;
 
@@ -351,6 +408,27 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
         orbitRef.current.targetPhi = Math.PI / 3.1;
       },
     }), [useFallback2D]);
+
+    // Live-update materials when themeId or emojiEnabled changes
+    useEffect(() => {
+      const theme = getThemeById(themeId);
+      if (bodyMatRef.current) {
+        bodyMatRef.current.color.set(theme.bodyHex);
+      }
+      if (stickerMatsRef.current) {
+        for (const sc of ['W', 'Y', 'G', 'B', 'R', 'O', 'K'] as StickerColor[]) {
+          const mat = stickerMatsRef.current[sc];
+          if (emojiEnabled && sc !== 'K') {
+            mat.color.set(0xffffff);
+            mat.map = createEmojiStickerTexture(theme.stickers[sc], STICKER_EMOJI[sc]);
+          } else {
+            mat.map = null;
+            mat.color.set(theme.stickers[sc]);
+          }
+          mat.needsUpdate = true;
+        }
+      }
+    }, [themeId, emojiEnabled]);
 
     // Update 3D Hint overlay whenever hintMove or size changes
     useEffect(() => {
@@ -785,6 +863,8 @@ export const RubikCanvas = forwardRef<RubikCanvasHandle, RubikCanvasProps>(
           interactive={interactive}
           onUserMove={onUserMove}
           className={className}
+          themeId={themeId}
+          emojiEnabled={emojiEnabled}
         />
       );
     }

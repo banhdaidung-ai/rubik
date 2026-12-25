@@ -14,16 +14,21 @@ import type { RubikLesson } from '../cube/lessons';
 import { MOVE_INFO } from '../cube/types';
 import type { CubieState, Move } from '../cube/types';
 import { sound } from '../utils/sound';
+import { voice } from '../utils/voice';
 import { MoveControls } from './MoveControls';
 import { RubikCanvas } from './RubikCanvas';
 import type { RubikCanvasHandle } from './RubikCanvas';
 
 interface LearnModeProps {
+  themeId: string;
+  emojiEnabled: boolean;
   completedLessons: string[];
   onLessonCompleted: (lessonId: string, starsReward: number) => void;
 }
 
 export const LearnMode: React.FC<LearnModeProps> = ({
+  themeId,
+  emojiEnabled,
   completedLessons,
   onLessonCompleted,
 }) => {
@@ -89,6 +94,7 @@ export const LearnMode: React.FC<LearnModeProps> = ({
     sound.playPop();
     setSelectedId(les.id);
     resetLesson(les);
+    voice.speak(`${les.title}. ${les.stepNotes[0]}`);
   };
 
   const isFinished = stepIndex >= lesson.targetMoves.length;
@@ -161,6 +167,7 @@ export const LearnMode: React.FC<LearnModeProps> = ({
             text: `🎉 Hoan hô! Bé đã thuộc bài "${lesson.title}" và nhận thưởng +${lesson.starsReward} ⭐!`,
           });
           sound.playVictory();
+          voice.speak(`Hoan hô! Bé đã hoàn thành bài ${lesson.title}!`);
           confetti({
             particleCount: 80,
             spread: 70,
@@ -172,10 +179,12 @@ export const LearnMode: React.FC<LearnModeProps> = ({
             type: 'good',
             text: `👏 Chính xác! Tiếp theo: ${lesson.stepNotes[nextIdx]}`,
           });
+          voice.speak(lesson.stepNotes[nextIdx]);
         }
       } else {
         // Gentle bounce back so a 6-10yo child never gets stuck in a scrambled mess!
         sound.playWrong();
+        voice.speak(`Ối nhầm rồi, bước này bé bấm ${target}, ${MOVE_INFO[target].kidName} nhé!`);
         setIsRevertingWrong(true);
         canvasRef.current?.animateMove(move, 160);
         setFeedback({
@@ -374,6 +383,8 @@ export const LearnMode: React.FC<LearnModeProps> = ({
                 hintMove={expectedMove}
                 interactive={!isDemoPlaying && !isRevertingWrong && !isFinished}
                 onUserMove={handlePracticeMove}
+                themeId={themeId}
+                emojiEnabled={emojiEnabled}
               />
               {expectedMove && (
                 <div className="pointer-events-none absolute bottom-3 inset-x-3 flex justify-center">

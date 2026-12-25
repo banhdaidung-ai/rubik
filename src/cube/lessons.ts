@@ -11,11 +11,8 @@ export interface RubikLesson {
   badgeColor: string;
   story: string;
   tip: string;
-  /** The exact sequence of moves the child will learn and practice */
   targetMoves: Move[];
-  /** Setup moves applied to a solved cube before the lesson starts */
   setupMoves: Move[];
-  /** Kid-friendly explanation for each step in targetMoves */
   stepNotes: string[];
   starsReward: number;
 }
@@ -26,11 +23,20 @@ function makeReverseSetup(moves: Move[]): Move[] {
 
 const rightSexy: Move[] = ['R', 'U', "R'", "U'"];
 const leftSexy: Move[] = ["L'", "U'", 'L', 'U'];
-const yellowCrossAlg: Move[] = ['F', 'R', 'U', "R'", "U'", "F'"];
-const suneAlg: Move[] = ['R', 'U', "R'", 'U', 'R', 'U', 'U', "R'"];
 const daisyToCross: Move[] = ['F', 'F', 'R', 'R'];
 const firstLayerCorner: Move[] = ['U', 'R', "U'", "R'"];
-const mini2x2Solve: Move[] = ['R', 'U', "R'", "U'", 'R', 'U', "R'"];
+const secondLayerRight: Move[] = ['U', 'R', "U'", "R'", "U'", "F'", 'U', 'F'];
+const secondLayerLeft: Move[] = ["U'", "L'", 'U', 'L', 'U', 'F', "U'", "F'"];
+const yellowCrossAlg: Move[] = ['F', 'R', 'U', "R'", "U'", "F'"];
+const edgeSwapAlg: Move[] = ['R', 'U', "R'", 'U', 'R', 'U', 'U', "R'", 'U'];
+const suneAlg: Move[] = ['R', 'U', "R'", 'U', 'R', 'U', 'U', "R'"];
+const niklasAlg: Move[] = ['U', 'R', "U'", "L'", 'U', "R'", "U'", 'L'];
+const finalCornerTwist: Move[] = [
+  "R'", "D'", 'R', 'D', "R'", "D'", 'R', 'D',
+  'U',
+  "D'", "R'", 'D', 'R', "D'", "R'", 'D', 'R',
+  "U'",
+];
 
 export const LESSONS: RubikLesson[] = [
   {
@@ -47,9 +53,9 @@ export const LESSONS: RubikLesson[] = [
     targetMoves: ['R', 'U', "R'"],
     setupMoves: makeReverseSetup(['R', 'U', "R'"]),
     stepNotes: [
-      'Đẩy mặt Phải (Đỏ) đi lên trên (R)',
-      'Xoay tầng Trên (Trắng) sang bên trái (U)',
-      'Kéo mặt Phải (Đỏ) đi xuống dưới (R\') — Hoàn thành!',
+      'Đẩy mặt Phải đi lên trên (R)',
+      'Xoay tầng Trên sang bên trái (U)',
+      'Kéo mặt Phải đi xuống dưới (R\') — Hoàn thành!',
     ],
     starsReward: 10,
   },
@@ -99,20 +105,20 @@ export const LESSONS: RubikLesson[] = [
     id: 'lesson-4-white-cross',
     order: 4,
     title: 'Bông Hoa Cúc & Chữ Thập',
-    subtitle: 'Đưa cánh hoa trắng về đúng nhà',
+    subtitle: 'Bước 1 giải 3×3: Xếp chữ thập trắng',
     emoji: '🌼',
     size: 3,
     badgeColor: '#EAB308',
     story:
-      'Khi xếp được các viên cạnh Trắng thẳng hàng với tâm màu, ta chỉ cần xoay 2 vòng (180 độ) để đưa chúng về đúng nhà!',
-    tip: 'Xoay 2 lần liên tiếp cùng một mặt gọi là F2 hoặc R2 — viên Rubik sẽ lật thẳng từ dưới lên trên!',
+      'Khi xếp được các viên cạnh Trắng thẳng hàng với tâm màu bên hông, ta xoay 2 lần (180 độ) để đưa cánh hoa về đúng chữ thập!',
+    tip: 'Xoay 2 lần liên tiếp cùng một mặt gọi là F2 hoặc R2 — viên cạnh sẽ lật thẳng lên đỉnh!',
     targetMoves: daisyToCross,
     setupMoves: makeReverseSetup(daisyToCross),
     stepNotes: [
-      'Xoay mặt Trước (F) nửa đường',
-      'Xoay mặt Trước (F) thêm lần nữa cho cánh trắng lên đỉnh!',
-      'Xoay mặt Phải (R) nửa đường',
-      'Xoay mặt Phải (R) thêm lần nữa — Xong chữ thập hoàn hảo!',
+      'Xoay mặt Trước (F) lần 1',
+      'Xoay mặt Trước (F) lần 2 cho cánh trắng lên đỉnh!',
+      'Xoay mặt Phải (R) lần 1',
+      'Xoay mặt Phải (R) lần 2 — Xong chữ thập hoàn hảo!',
     ],
     starsReward: 15,
   },
@@ -120,12 +126,12 @@ export const LESSONS: RubikLesson[] = [
     id: 'lesson-5-corner-home',
     order: 5,
     title: 'Đưa Góc Về Nhà (Tầng 1)',
-    subtitle: 'Ghép viên góc vào đúng vị trí',
+    subtitle: 'Bước 2 giải 3×3: Hoàn thiện tầng 1',
     emoji: '🏠',
     size: 3,
     badgeColor: '#06B6D4',
     story:
-      'Một viên góc đang chờ ở tầng trên để về nhà. Ta xoay tầng Trên đón bạn ấy, mở cửa mặt Phải, mời vào rồi đóng cửa lại!',
+      'Một viên góc đang chờ ở tầng trên để về nhà. Ta xoay tầng Trên đón bạn ấy, mở thang máy mặt Phải, mời vào rồi hạ xuống!',
     tip: 'Tưởng tượng mặt Phải là cái thang máy đi lên đón viên góc xuống tầng dưới nhé!',
     targetMoves: firstLayerCorner,
     setupMoves: makeReverseSetup(firstLayerCorner),
@@ -133,21 +139,71 @@ export const LESSONS: RubikLesson[] = [
       'Xoay tầng Trên sang trái (U) để đặt góc vào vị trí chờ',
       'Mở thang máy: Đẩy mặt Phải lên (R)',
       'Mời góc vào thang máy: Xoay tầng Trên sang phải (U\')',
-      'Đóng thang máy: Kéo mặt Phải xuống (R\') — Về nhà an toàn!',
+      'Đóng thang máy: Kéo mặt Phải xuống (R\') — Xong tầng 1!',
     ],
     starsReward: 20,
   },
   {
-    id: 'lesson-6-yellow-cross',
+    id: 'lesson-6-f2l-right',
     order: 6,
+    title: 'Ghép Tầng 2 — Sang Phải',
+    subtitle: 'Bước 3A giải 3×3: Đưa viên cạnh sang khe phải',
+    emoji: '➡️',
+    size: 3,
+    badgeColor: '#0EA5E9',
+    story:
+      'Muốn đưa viên cạnh từ tầng Trên xuống khe bên Phải: cho bạn ấy lùi ra xa (U), nhảy Vũ Điệu Tay Phải, rồi đón bằng mặt Trước!',
+    tip: 'Mẹo siêu dễ: Lùi xa bên phải -> Vũ điệu tay Phải -> Mở mặt Trước đón về!',
+    targetMoves: secondLayerRight,
+    setupMoves: makeReverseSetup(secondLayerRight),
+    stepNotes: [
+      'Lùi viên cạnh ra xa bên trái (U)',
+      'Tay phải 1/4: Phải lên (R)',
+      'Tay phải 2/4: Trên sang trái (U\')',
+      'Tay phải 3/4: Phải xuống (R\')',
+      'Tay phải 4/4: Trên sang phải (U\')',
+      'Mở cửa Trước sang trái (F\')',
+      'Đưa cặp viên vào cửa: Trên sang trái (U)',
+      'Đóng cửa Trước sang phải (F) — Khít tầng 2!',
+    ],
+    starsReward: 25,
+  },
+  {
+    id: 'lesson-7-f2l-left',
+    order: 7,
+    title: 'Ghép Tầng 2 — Sang Trái',
+    subtitle: 'Bước 3B giải 3×3: Đưa viên cạnh sang khe trái',
+    emoji: '⬅️',
+    size: 3,
+    badgeColor: '#14B8A6',
+    story:
+      'Đối xứng với bài trước! Muốn đưa cạnh xuống khe bên Trái: lùi xa sang phải (U\'), nhảy Vũ Điệu Tay Trái, rồi đón bằng mặt Trước!',
+    tip: 'Thuộc 2 bài 6 và 7 là bé giải xong trọn vẹn 2 tầng đầu của cục Rubik 3×3 thật rồi!',
+    targetMoves: secondLayerLeft,
+    setupMoves: makeReverseSetup(secondLayerLeft),
+    stepNotes: [
+      'Lùi viên cạnh sang phải (U\')',
+      'Tay trái 1/4: Trái lên (L\')',
+      'Tay trái 2/4: Trên sang trái (U)',
+      'Tay trái 3/4: Trái xuống (L)',
+      'Tay trái 4/4: Trên sang trái (U)',
+      'Mở cửa Trước sang phải (F)',
+      'Đưa cặp viên vào cửa: Trên sang phải (U\')',
+      'Đóng cửa Trước sang trái (F\') — Xong cả 2 tầng!',
+    ],
+    starsReward: 25,
+  },
+  {
+    id: 'lesson-8-yellow-cross',
+    order: 8,
     title: 'Bùa Phép Chữ Thập Vàng',
-    subtitle: 'Công thức F (R U R\' U\') F\'',
+    subtitle: 'Bước 4 giải 3×3: F (R U R\' U\') F\'',
     emoji: '⭐',
     size: 3,
     badgeColor: '#8B5CF6',
     story:
-      'Bí quyết cực hay: Mở cửa mặt Trước (F), nhảy 1 lần Vũ Điệu Tay Phải (R U R\' U\'), rồi đóng cửa mặt Trước (F\')!',
-    tip: 'Chỉ cần nhớ: "Mở cửa Trước -> Vũ Điệu Tay Phải -> Đóng cửa Trước" là thuộc làu ngay!',
+      'Bí quyết cực hay cho tầng cuối: Mở cửa mặt Trước (F), nhảy 1 lần Vũ Điệu Tay Phải (R U R\' U\'), rồi đóng cửa mặt Trước (F\')!',
+    tip: 'Chỉ cần nhớ: "Mở cửa Trước -> Vũ Điệu Tay Phải -> Đóng cửa Trước" là có ngay Chữ Thập Vàng!',
     targetMoves: yellowCrossAlg,
     setupMoves: makeReverseSetup(yellowCrossAlg),
     stepNotes: [
@@ -156,21 +212,47 @@ export const LESSONS: RubikLesson[] = [
       'Vũ điệu Tay Phải 2/4: Trên sang trái (U)',
       'Vũ điệu Tay Phải 3/4: Phải xuống (R\')',
       'Vũ điệu Tay Phải 4/4: Trên sang phải (U\')',
-      'Đóng cửa: Xoay mặt Trước sang trái (F\') — Phép màu thành công!',
+      'Đóng cửa: Xoay mặt Trước sang trái (F\') — Hiện Chữ Thập!',
     ],
     starsReward: 25,
   },
   {
-    id: 'lesson-7-golden-fish',
-    order: 7,
+    id: 'lesson-9-edge-align',
+    order: 9,
+    title: 'Xếp Đúng 4 Cạnh Tầng Cuối',
+    subtitle: 'Bước 5 giải 3×3: Đổi chỗ 2 viên cạnh bên hông',
+    emoji: '🧭',
+    size: 3,
+    badgeColor: '#3B82F6',
+    story:
+      'Khi chữ thập đã hiện ra nhưng màu bên hông chưa khớp tâm, công thức Cá Vàng + 1 nhịp U sẽ hoán đổi 2 viên cạnh về đúng nhà!',
+    tip: 'Giống hệt công thức Chú Cá Vàng và thêm đúng 1 nhịp xoay Trên (U) ở cuối!',
+    targetMoves: edgeSwapAlg,
+    setupMoves: makeReverseSetup(edgeSwapAlg),
+    stepNotes: [
+      'Phải lên (R)',
+      'Trên sang trái (U)',
+      'Phải xuống (R\')',
+      'Trên sang trái (U)',
+      'Phải lên (R)',
+      'Trên sang trái lần 1 (U)',
+      'Trên sang trái lần 2 (U)',
+      'Phải xuống (R\')',
+      'Khóa cạnh về tâm: Trên sang trái (U) — 4 cạnh thẳng tắp!',
+    ],
+    starsReward: 25,
+  },
+  {
+    id: 'lesson-10-golden-fish',
+    order: 10,
     title: 'Chú Cá Vàng (Sune)',
-    subtitle: 'Công thức cao thủ nhí hoàn thiện mặt cuối',
+    subtitle: 'Tuyệt chiêu phủ kín màu mặt đỉnh',
     emoji: '🐠',
     size: 3,
     badgeColor: '#EC4899',
     story:
-      'Đây là công thức "Chú Cá Vàng" nổi tiếng thế giới giúp các cao thủ giải xong mặt cuối cùng chỉ trong vài giây!',
-    tip: 'Nhớ câu chuyện: Thang máy đi lên (R), chú cá bơi đi (U), thang máy đi xuống (R\'), cá bơi tiếp (U), thang máy lên đón (R), cá quay 2 vòng về nhà (U U), thang máy hạ cánh (R\')!',
+      'Đây là công thức "Chú Cá Vàng" nổi tiếng thế giới giúp các cao thủ nhí làm rực sáng mặt cuối chỉ trong vài giây!',
+    tip: 'Thang máy lên (R), cá bơi đi (U), thang xuống (R\'), cá bơi tiếp (U), thang lên đón (R), cá quay 2 vòng về (U U), thang hạ cánh (R\')!',
     targetMoves: suneAlg,
     setupMoves: makeReverseSetup(suneAlg),
     stepNotes: [
@@ -186,27 +268,63 @@ export const LESSONS: RubikLesson[] = [
     starsReward: 30,
   },
   {
-    id: 'lesson-8-2x2-challenge',
-    order: 8,
-    title: 'Thử Thách Combo 2×2',
-    subtitle: 'Luyện phản xạ nhanh 7 bước trên 2×2',
-    emoji: '🚀',
-    size: 2,
-    badgeColor: '#3B82F6',
+    id: 'lesson-11-niklas',
+    order: 11,
+    title: 'Đổi Chỗ 3 Góc Đỉnh (Niklas)',
+    subtitle: 'Bước 6 giải 3×3: Đưa các góc về đúng vị trí',
+    emoji: '📐',
+    size: 3,
+    badgeColor: '#A855F7',
     story:
-      'Cùng kết hợp Vũ Điệu Tay Phải liên hoàn để giải nhanh một khối 2×2 bị xáo trộn nhé!',
-    tip: 'Thử tự xoay trực tiếp bằng cách kéo ngón tay hoặc chuột ngay trên mặt khối Rubik 3D!',
-    targetMoves: mini2x2Solve,
-    setupMoves: makeReverseSetup(mini2x2Solve),
+      'Giữ viên góc đã đúng ở phía trước bên phải, rồi lần lượt nhấc thang máy Phải lên, thang máy Trái lên, hạ Phải xuống, hạ Trái xuống!',
+    tip: 'Nhịp điệu cực dễ thuộc: U -> Phải lên -> U\' -> Trái lên -> U -> Phải xuống -> U\' -> Trái xuống!',
+    targetMoves: niklasAlg,
+    setupMoves: makeReverseSetup(niklasAlg),
     stepNotes: [
-      'Phải lên (R)',
-      'Trên sang trái (U)',
-      'Phải xuống (R\')',
-      'Trên sang phải (U\')',
-      'Phải lên (R)',
-      'Trên sang trái (U)',
-      'Phải xuống (R\') — Quá đỉnh!',
+      'Xoay Trên sang trái (U)',
+      'Nhấc thang máy Phải lên (R)',
+      'Xoay Trên sang phải (U\')',
+      'Nhấc thang máy Trái lên (L\')',
+      'Xoay Trên sang trái (U)',
+      'Hạ thang máy Phải xuống (R\')',
+      'Xoay Trên sang phải (U\')',
+      'Hạ thang máy Trái xuống (L) — Các góc về đúng nhà!',
     ],
-    starsReward: 25,
+    starsReward: 30,
+  },
+  {
+    id: 'lesson-12-final-twist',
+    order: 12,
+    title: 'Lật Góc Về Đích & Tốt Nghiệp!',
+    subtitle: 'Bước 7 cuối cùng: Hoàn thành 100% khối 3×3',
+    emoji: '🏆',
+    size: 3,
+    badgeColor: '#F59E0B',
+    story:
+      'Bước cuối cùng để giải xong cục 3×3! Giữ khối cố định, lật từng góc tại góc Trên-Phải bằng nhịp R\' D\' R D rồi xoay U đón góc cuối vào!',
+    tip: 'Đừng lo khi thấy tầng dưới tạm xáo trộn ở giữa chừng — ngay khi lật xong góc cuối cùng, cả 6 mặt sẽ tự khớp lại như phép màu!',
+    targetMoves: finalCornerTwist,
+    setupMoves: makeReverseSetup(finalCornerTwist),
+    stepNotes: [
+      'Nhịp lật 1: Phải xuống (R\')',
+      'Dưới sang trái (D\')',
+      'Phải lên (R)',
+      'Dưới sang phải (D)',
+      'Nhịp lật 2: Phải xuống (R\')',
+      'Dưới sang trái (D\')',
+      'Phải lên (R)',
+      'Dưới sang phải (D) — Xong góc đầu tiên!',
+      'Chỉ xoay tầng Trên (U) để đưa góc tiếp theo vào vị trí!',
+      'Lật ngược 1: Dưới sang trái (D\')',
+      'Phải xuống (R\')',
+      'Dưới sang phải (D)',
+      'Phải lên (R)',
+      'Lật ngược 2: Dưới sang trái (D\')',
+      'Phải xuống (R\')',
+      'Dưới sang phải (D)',
+      'Phải lên (R)',
+      'Trả tầng Trên về khớp màu (U\') — CHÚC MỪNG TỐT NGHIỆP 3×3!',
+    ],
+    starsReward: 40,
   },
 ];

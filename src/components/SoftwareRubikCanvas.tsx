@@ -5,7 +5,8 @@ import {
   useRef,
 } from 'react';
 import { applyMove } from '../cube/cubeLogic';
-import { MOVE_INFO, STICKER_HEX } from '../cube/types';
+import { STICKER_EMOJI, getThemeById } from '../cube/themes';
+import { MOVE_INFO } from '../cube/types';
 import type { CubeSize, CubieState, Face, Move } from '../cube/types';
 import type { RubikCanvasHandle } from './RubikCanvas';
 
@@ -16,6 +17,8 @@ interface SoftwareRubikCanvasProps {
   interactive?: boolean;
   onUserMove?: (move: Move) => void;
   className?: string;
+  themeId?: string;
+  emojiEnabled?: boolean;
 }
 
 type Vec3 = [number, number, number];
@@ -99,6 +102,8 @@ export const SoftwareRubikCanvas = forwardRef<
       interactive = true,
       onUserMove,
       className = '',
+      themeId = 'classic',
+      emojiEnabled = false,
     },
     ref
   ) => {
@@ -107,6 +112,10 @@ export const SoftwareRubikCanvas = forwardRef<
     const sizeRef = useRef<CubeSize>(size);
     const hintRef = useRef<Move | null>(hintMove);
     hintRef.current = hintMove;
+    const themeIdRef = useRef(themeId);
+    themeIdRef.current = themeId;
+    const emojiRef = useRef(emojiEnabled);
+    emojiRef.current = emojiEnabled;
     const interactiveRef = useRef(interactive);
     interactiveRef.current = interactive;
     const onUserMoveRef = useRef(onUserMove);
@@ -422,9 +431,11 @@ export const SoftwareRubikCanvas = forwardRef<
           fill: string;
           stroke: string;
           lineWidth: number;
+          emoji?: string;
           hit?: HitTarget;
         }
 
+        const theme = getThemeById(themeIdRef.current);
         const polys: Poly[] = [];
         const curSize = sizeRef.current;
         const halfBody = 0.48;
@@ -496,7 +507,7 @@ export const SoftwareRubikCanvas = forwardRef<
             polys.push({
               pts: bodyPts,
               depth: bodyDepth + 0.01,
-              fill: '#1c2230',
+              fill: theme.bodyHex,
               stroke: isHinted
                 ? `rgba(250, 204, 21, ${pulse.toFixed(2)})`
                 : '#0f172a',
@@ -548,9 +559,10 @@ export const SoftwareRubikCanvas = forwardRef<
               polys.push({
                 pts: stickProj.map(([x, y]) => [x, y]),
                 depth: stickDepth,
-                fill: STICKER_HEX[stickerColor],
+                fill: theme.stickers[stickerColor],
                 stroke: 'rgba(15, 23, 42, 0.28)',
                 lineWidth: 1,
+                emoji: emojiRef.current ? STICKER_EMOJI[stickerColor] : undefined,
               });
             }
           }
@@ -573,6 +585,15 @@ export const SoftwareRubikCanvas = forwardRef<
           ctx.lineWidth = p.lineWidth;
           ctx.lineJoin = 'round';
           ctx.stroke();
+
+          if (p.emoji) {
+            const cx = (p.pts[0][0] + p.pts[1][0] + p.pts[2][0] + p.pts[3][0]) / 4;
+            const cy = (p.pts[0][1] + p.pts[1][1] + p.pts[2][1] + p.pts[3][1]) / 4;
+            ctx.font = '18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(p.emoji, cx, cy);
+          }
         }
         hitTargetsRef.current = nextHits;
       };

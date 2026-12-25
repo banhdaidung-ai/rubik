@@ -1,0 +1,30 @@
+{
+  "name": "Rubik Nhí — Học & Chơi Rubik 3D Cho Bé",
+  "short_name": "Rubik Nhí",
+  "description": "Ứng dụng chơi Rubik 3D, giải Rubik thật, học 12 bài công thức, đua Robot và bấm giờ cho bé",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eff6ff",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

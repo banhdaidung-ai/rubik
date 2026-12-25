@@ -19,6 +19,8 @@ import { sound } from '../utils/sound';
 import { CubeNet2D } from './CubeNet2D';
 
 interface TimerModeProps {
+  themeId: string;
+  emojiEnabled: boolean;
   records: TimerRecord[];
   onSaveRecord: (record: TimerRecord) => void;
   onDeleteRecord: (id: string) => void;
@@ -37,6 +39,8 @@ export function formatTimeMs(ms: number): string {
 }
 
 export const TimerMode: React.FC<TimerModeProps> = ({
+  themeId,
+  emojiEnabled,
   records,
   onSaveRecord,
   onDeleteRecord,
@@ -296,7 +300,13 @@ export const TimerMode: React.FC<TimerModeProps> = ({
             </div>
 
             <div className="shrink-0 bg-white p-2.5 rounded-2xl border border-slate-200">
-              <CubeNet2D cubies={scrambledCubies} size={size} compact />
+              <CubeNet2D
+                cubies={scrambledCubies}
+                size={size}
+                compact
+                themeId={themeId}
+                emojiEnabled={emojiEnabled}
+              />
             </div>
           </div>
         </div>
