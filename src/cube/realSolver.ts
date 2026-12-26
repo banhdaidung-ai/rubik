@@ -16,6 +16,67 @@ import type {
   StickerColor,
 } from './types';
 
+export type CornerId = 'UFR' | 'UFL' | 'UBR' | 'UBL';
+
+export const CORNER_META: Record<
+  CornerId,
+  {
+    x: number;
+    y: number;
+    z: number;
+    fX: Face;
+    fZ: Face;
+    nameVi: string;
+    shortVi: string;
+  }
+> = {
+  UFR: {
+    x: 1,
+    y: 1,
+    z: 1,
+    fX: 'R',
+    fZ: 'F',
+    nameVi: 'Góc Trên - Phải - Trước (UFR)',
+    shortVi: 'Phải-Trước',
+  },
+  UFL: {
+    x: -1,
+    y: 1,
+    z: 1,
+    fX: 'L',
+    fZ: 'F',
+    nameVi: 'Góc Trên - Trái - Trước (UFL)',
+    shortVi: 'Trái-Trước',
+  },
+  UBR: {
+    x: 1,
+    y: 1,
+    z: -1,
+    fX: 'R',
+    fZ: 'B',
+    nameVi: 'Góc Trên - Phải - Sau (UBR)',
+    shortVi: 'Phải-Sau',
+  },
+  UBL: {
+    x: -1,
+    y: 1,
+    z: -1,
+    fX: 'L',
+    fZ: 'B',
+    nameVi: 'Góc Trên - Trái - Sau (UBL)',
+    shortVi: 'Trái-Sau',
+  },
+};
+
+export type GuideAction =
+  | { kind: 'move'; move: Move }
+  | {
+      kind: 'twist_corner';
+      corner: CornerId;
+      direction: 'cw' | 'ccw';
+      labelVi: string;
+    };
+
 export interface SolveStage {
   title: string;
   emoji: string;
@@ -26,7 +87,13 @@ export interface RealSolveResult {
   ok: boolean;
   error?: string;
   moves: Move[];
+  actions: GuideAction[];
   stages: SolveStage[];
+  repairedTwist?: {
+    corner: CornerId;
+    direction: 'cw' | 'ccw';
+    labelVi: string;
+  } | null;
 }
 
 const VALID_COLORS: StickerColor[] = ['W', 'Y', 'G', 'B', 'R', 'O'];
@@ -40,6 +107,111 @@ const STANDARD_OPPOSITE: Record<StickerColor, StickerColor> = {
   O: 'R',
   K: 'K',
 };
+
+/**
+ * Physically twists a single top-layer corner in place by 120 degrees CW or CCW
+ * (looking directly at that corner from outside the cube).
+ */
+export function twistCornerInPlace(
+  cubies: CubieState[],
+  corner: CornerId,
+  direction: 'cw' | 'ccw'
+): CubieState[] {
+  const meta = CORNER_META[corner];
+  // For UFR (1,1,1) and UBL (-1,1,-1): sx*sz === +1 -> CW cycle is U -> fX -> fZ -> U
+  // For UFL (-1,1,1) and UBR (1,1,-1): sx*sz === -1 -> CW cycle is U -> fZ -> fX -> U
+  const cwIsUtoXtoZ = meta.x * meta.z === 1;
+  const doUtoXtoZ =
+    (direction === 'cw' && cwIsUtoXtoZ) ||
+    (direction === 'ccw' && !cwIsUtoXtoZ);
+
+  return cubies.map((cb) => {
+    if (cb.x !== meta.x || cb.y !== meta.y || cb.z !== meta.z) return cb;
+    const old = cb.colors;
+    const nextColors = { ...old };
+    if (doUtoXtoZ) {
+      // U -> fX -> fZ -> U
+      nextColors[meta.fX] = old.U;
+      nextColors[meta.fZ] = old[meta.fX];
+      nextColors.U = old[meta.fZ];
+    } else {
+      // U -> fZ -> fX -> U
+      nextColors[meta.fZ] = old.U;
+      nextColors[meta.fX] = old[meta.fZ];
+      nextColors.U = old[meta.fX];
+    }
+    return { ...cb, colors: nextColors };
+  });
+}
+
+/**
+ * Applies either a standard Rubik move or an in-place physical corner twist.
+ */
+export function applyGuideAction(
+  cubies: CubieState[],
+  action: GuideAction
+): CubieState[] {
+  if (action.kind === 'move') {
+    return applyMove(cubies, action.move);
+  }
+  return twistCornerInPlace(cubies, action.corner, action.direction);
+}
+
+export function invertGuideAction(action: GuideAction): GuideAction {
+  if (action.kind === 'move') {
+    return { kind: 'move', move: invertMove(action.move) };
+  }
+  return {
+    ...action,
+    direction: action.direction === 'cw' ? 'ccw' : 'cw',
+  };
+}
+
+/**
+ * Returns how many CW twists (0, 1, or 2) are needed to bring targetU to the U sticker of `corner`.
+ * Note: 1 means twist CW 1 step; 2 means twist CCW 1 step.
+ */
+export function getCornerTwistNeeded(
+  cubies: CubieState[],
+  corner: CornerId,
+  targetU: StickerColor
+): 0 | 1 | 2 {
+  const meta = CORNER_META[corner];
+  const cb = cubies.find(
+    (c) => c.x === meta.x && c.y === meta.y && c.z === meta.z
+  );
+  if (!cb || cb.colors.U === targetU) return 0;
+  const afterCW = twistCornerInPlace(cubies, corner, 'cw').find(
+    (c) => c.x === meta.x && c.y === meta.y && c.z === meta.z
+  )!;
+  return afterCW.colors.U === targetU ? 1 : 2;
+}
+
+export function formatCornerTwistLabel(
+  corner: CornerId,
+  direction: 'cw' | 'ccw'
+): string {
+  const dirText =
+    direction === 'cw'
+      ? 'theo chiều kim đồng hồ (↻ 1 nấc)'
+      : 'ngược chiều kim đồng hồ (↺ 1 nấc)';
+  return `Dùng tay bẻ nhẹ ${CORNER_META[corner].nameVi} ${dirText}`;
+}
+
+/**
+ * Builds a 3x3 cube with only the 4 top-layer corners twisted by specified CW counts (0, 1, 2).
+ */
+export function createTopCornersTwistedCube(
+  twists: Record<CornerId, 0 | 1 | 2>
+): CubieState[] {
+  let c = createSolvedCube(3);
+  for (const cid of ['UFR', 'UFL', 'UBR', 'UBL'] as CornerId[]) {
+    const t = twists[cid];
+    if (t === 1) c = twistCornerInPlace(c, cid, 'cw');
+    if (t === 2) c = twistCornerInPlace(c, cid, 'ccw');
+  }
+  return c;
+}
 
 /**
  * Reconstructs logical 3D CubieState[] from 2D painted face grids (exact inverse of getFaceGrids).
@@ -131,13 +303,18 @@ function validateColorCounts(
 }
 
 function encodeCubiesKey(cubies: CubieState[]): string {
-  // Sort by coordinate for canonical key
   const sorted = [...cubies].sort(
     (a, b) => a.x - b.x || a.y - b.y || a.z - b.z
   );
   let s = '';
   for (const c of sorted) {
-    s += c.colors.U + c.colors.D + c.colors.L + c.colors.R + c.colors.F + c.colors.B;
+    s +=
+      c.colors.U +
+      c.colors.D +
+      c.colors.L +
+      c.colors.R +
+      c.colors.F +
+      c.colors.B;
   }
   return s;
 }
@@ -151,18 +328,24 @@ function invertSequence(seq: Move[]): Move[] {
   return seq.slice().reverse().map(invertMove);
 }
 
+function movesToActions(moves: Move[]): GuideAction[] {
+  return moves.map((move) => ({ kind: 'move', move }));
+}
+
 /**
  * Optimal Bi-directional BFS solver for any valid 2x2 cube (God's number = 11 HTM).
+ * When allowCornerTwistRepair is true, automatically repairs a single twisted corner parity error!
  */
-function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
+function solve2x2CubiesInternal(
+  startCubies: CubieState[]
+): { ok: boolean; error?: string; moves: Move[] } {
   if (isCubeSolved(startCubies)) {
-    return { ok: true, moves: [], stages: [] };
+    return { ok: true, moves: [] };
   }
 
-  // Anchor target face colors from fixed DBL corner (-1, -1, -1)
   const dbl = startCubies.find((c) => c.x === -1 && c.y === -1 && c.z === -1);
   if (!dbl) {
-    return { ok: false, error: 'Không tìm thấy góc chuẩn của khối 2×2.', moves: [], stages: [] };
+    return { ok: false, error: 'Không tìm thấy góc chuẩn của khối 2×2.', moves: [] };
   }
 
   const colD = dbl.colors.D;
@@ -178,9 +361,9 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
   ) {
     return {
       ok: false,
-      error: 'Viên góc Dưới-Sau-Trái có 2 màu đối diện hoặc trùng nhau. Bé kiểm tra lại màu vừa tô nhé!',
+      error:
+        'Viên góc Dưới-Sau-Trái có 2 màu đối diện hoặc trùng nhau. Bé kiểm tra lại màu vừa tô nhé!',
       moves: [],
-      stages: [],
     };
   }
 
@@ -193,7 +376,6 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
     R: STANDARD_OPPOSITE[colL],
   };
 
-  // Validate all 8 corners have valid color triples
   const goalCubies = createSolvedCube(2).map((c) => ({
     ...c,
     colors: {
@@ -220,14 +402,10 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
 
   const startKey = encodeCubiesKey(startCubies);
   const goalKey = encodeCubiesKey(goalCubies);
-  if (startKey === goalKey) {
-    return { ok: true, moves: [], stages: [] };
-  }
+  if (startKey === goalKey) return { ok: true, moves: [] };
 
-  const fwdVisited = new Map<string, Move[]>();
-  const bwdVisited = new Map<string, Move[]>();
-  fwdVisited.set(startKey, []);
-  bwdVisited.set(goalKey, []);
+  const fwdVisited = new Map<string, Move[]>([[startKey, []]]);
+  const bwdVisited = new Map<string, Move[]>([[goalKey, []]]);
 
   let fwdFrontier: { state: CubieState[]; moves: Move[]; lastFace: Face | null }[] = [
     { state: startCubies, moves: [], lastFace: null },
@@ -237,7 +415,6 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
   ];
 
   for (let depth = 1; depth <= 6; depth++) {
-    // Expand forward 1 level
     const nextFwd: typeof fwdFrontier = [];
     for (const node of fwdFrontier) {
       for (const act of actions) {
@@ -247,13 +424,11 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
         if (fwdVisited.has(key)) continue;
         const nm = [...node.moves, ...act.moves];
         if (bwdVisited.has(key)) {
-          const bwdMoves = bwdVisited.get(key)!;
-          const full = simplifyMoves([...nm, ...invertSequence(bwdMoves)]);
-          return {
-            ok: true,
-            moves: full,
-            stages: [{ title: 'Giải tối ưu khối 2×2', emoji: '🚀', moves: full }],
-          };
+          const full = simplifyMoves([
+            ...nm,
+            ...invertSequence(bwdVisited.get(key)!),
+          ]);
+          return { ok: true, moves: full };
         }
         fwdVisited.set(key, nm);
         nextFwd.push({ state: ns, moves: nm, lastFace: act.face });
@@ -261,7 +436,6 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
     }
     fwdFrontier = nextFwd;
 
-    // Expand backward 1 level
     const nextBwd: typeof bwdFrontier = [];
     for (const node of bwdFrontier) {
       for (const act of actions) {
@@ -271,13 +445,11 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
         if (bwdVisited.has(key)) continue;
         const nm = [...node.moves, ...act.moves];
         if (fwdVisited.has(key)) {
-          const fwdMoves = fwdVisited.get(key)!;
-          const full = simplifyMoves([...fwdMoves, ...invertSequence(nm)]);
-          return {
-            ok: true,
-            moves: full,
-            stages: [{ title: 'Giải tối ưu khối 2×2', emoji: '🚀', moves: full }],
-          };
+          const full = simplifyMoves([
+            ...fwdVisited.get(key)!,
+            ...invertSequence(nm),
+          ]);
+          return { ok: true, moves: full };
         }
         bwdVisited.set(key, nm);
         nextBwd.push({ state: ns, moves: nm, lastFace: act.face });
@@ -289,8 +461,57 @@ function solve2x2Cubies(startCubies: CubieState[]): RealSolveResult {
   return {
     ok: false,
     error:
-      'Khối 2×2 vừa tô có góc bị xoắn lệch quy luật vật lý (ngoài đời không xoay ra được). Bé kiểm tra lại màu các góc nhé!',
+      'Khối 2×2 vừa tô có góc bị bẻ lệch quy luật vật lý! Bật chế độ "Tự sửa nếu bị bẻ góc" để app chỉ góc cần bẻ lại nhé.',
     moves: [],
+  };
+}
+
+function solve2x2Cubies(
+  startCubies: CubieState[],
+  allowCornerTwistRepair: boolean
+): RealSolveResult {
+  const direct = solve2x2CubiesInternal(startCubies);
+  if (direct.ok) {
+    return {
+      ok: true,
+      moves: direct.moves,
+      actions: movesToActions(direct.moves),
+      stages:
+        direct.moves.length > 0
+          ? [{ title: 'Giải tối ưu khối 2×2', emoji: '🚀', moves: direct.moves }]
+          : [],
+      repairedTwist: null,
+    };
+  }
+
+  if (allowCornerTwistRepair) {
+    for (const dir of ['cw', 'ccw'] as const) {
+      const twisted = twistCornerInPlace(startCubies, 'UFR', dir);
+      const attempt = solve2x2CubiesInternal(twisted);
+      if (attempt.ok) {
+        const labelVi = formatCornerTwistLabel('UFR', dir);
+        const actions: GuideAction[] = [
+          { kind: 'twist_corner', corner: 'UFR', direction: dir, labelVi },
+          ...movesToActions(attempt.moves),
+        ];
+        return {
+          ok: true,
+          moves: attempt.moves,
+          actions,
+          stages: [
+            { title: 'Bẻ lại 1 góc & Giải khối 2×2', emoji: '🔧', moves: attempt.moves },
+          ],
+          repairedTwist: { corner: 'UFR', direction: dir, labelVi },
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    error: direct.error,
+    moves: [],
+    actions: [],
     stages: [],
   };
 }
@@ -331,14 +552,139 @@ function bfsWithMacros(
 }
 
 /**
- * Complete 7-stage Layer-by-Layer solver for any valid 3x3 Rubik's Cube!
+ * Solves ONLY the orientation of the 4 top-layer corners (assuming F2L + U edges + U corner positions are solved!).
+ * Supports both valid 2/3/4 twisted corners (totalTwist % 3 === 0) AND physically illegal twisted corners
+ * (automatically instructs twisting 1 single corner by hand so the rest solves cleanly by standard moves!).
  */
-function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
+export function solveTopLayerCornerTwists(
+  startCubies: CubieState[],
+  allowCornerTwistRepair: boolean
+): RealSolveResult {
   if (isCubeSolved(startCubies)) {
-    return { ok: true, moves: [], stages: [] };
+    return { ok: true, moves: [], actions: [], stages: [], repairedTwist: null };
   }
 
-  // Read center colors of the 6 faces
+  const targetU = startCubies.find(
+    (c) => c.x === 0 && c.y === 1 && c.z === 0
+  )!.colors.U;
+
+  const corners: CornerId[] = ['UFR', 'UFL', 'UBR', 'UBL'];
+  const needed = corners.map((cid) => ({
+    cid,
+    need: getCornerTwistNeeded(startCubies, cid, targetU),
+  }));
+
+  const totalMod3 = needed.reduce((acc, item) => acc + item.need, 0) % 3;
+
+  let cur = startCubies;
+  let repairedTwist: RealSolveResult['repairedTwist'] = null;
+  const preActions: GuideAction[] = [];
+
+  if (totalMod3 !== 0) {
+    if (!allowCornerTwistRepair) {
+      return {
+        ok: false,
+        error:
+          'Cục Rubik này có góc bị bẻ lệch quy luật vật lý (tổng góc xoắn không chia hết cho 3). Hãy bật chế độ "Tự sửa nếu bị bẻ góc" để app chỉ đúng 1 góc cần bẻ lại bằng tay!',
+        moves: [],
+        actions: [],
+        stages: [],
+      };
+    }
+
+    // Choose a misaligned corner to physically twist by 1 step so remaining totalMod3 === 0!
+    // Prefer a corner whose own needed twist matches totalMod3 (so twisting it fixes it directly!)
+    const bestDirect = needed.find((x) => x.need === totalMod3);
+    const chosen = bestDirect ?? needed.find((x) => x.need !== 0) ?? needed[0];
+    const dir: 'cw' | 'ccw' = totalMod3 === 1 ? 'cw' : 'ccw';
+    const labelVi = formatCornerTwistLabel(chosen.cid, dir);
+
+    cur = twistCornerInPlace(cur, chosen.cid, dir);
+    repairedTwist = { corner: chosen.cid, direction: dir, labelVi };
+    preActions.push({
+      kind: 'twist_corner',
+      corner: chosen.cid,
+      direction: dir,
+      labelVi,
+    });
+  }
+
+  // Now totalMod3 === 0 guaranteed! Solve all remaining twisted corners using standard (R' D' R D)x2 / (D' R' D R)x2
+  const twistCW: Move[] = ["R'", "D'", 'R', 'D', "R'", "D'", 'R', 'D'];
+  const twistCCW: Move[] = ["D'", "R'", 'D', 'R', "D'", "R'", 'D', 'R'];
+  const coMoves: Move[] = [];
+
+  if (!isCubeSolved(cur)) {
+    for (let i = 0; i < 4; i++) {
+      const ufr = cur.find((cb) => cb.x === 1 && cb.y === 1 && cb.z === 1)!;
+      if (ufr.colors.U !== targetU) {
+        const tryCW = applyMoves(cur, twistCW);
+        const ufrCW = tryCW.find((cb) => cb.x === 1 && cb.y === 1 && cb.z === 1)!;
+        if (ufrCW.colors.U === targetU) {
+          cur = tryCW;
+          coMoves.push(...twistCW);
+        } else {
+          cur = applyMoves(cur, twistCCW);
+          coMoves.push(...twistCCW);
+        }
+      }
+      if (isCubeSolved(cur)) break;
+      cur = applyMove(cur, 'U');
+      coMoves.push('U');
+    }
+
+    // Final AUF alignment in case U needs 1..3 turns to match centers
+    for (let k = 0; k < 4 && !isCubeSolved(cur); k++) {
+      cur = applyMove(cur, 'U');
+      coMoves.push('U');
+    }
+  }
+
+  if (!isCubeSolved(cur)) {
+    return {
+      ok: false,
+      error: 'Không thể đồng bộ góc tầng trên. Bé kiểm tra lại màu sắc các góc nhé!',
+      moves: [],
+      actions: [],
+      stages: [],
+    };
+  }
+
+  const cleanMoves = simplifyMoves(coMoves);
+  const actions: GuideAction[] = [...preActions, ...movesToActions(cleanMoves)];
+
+  const stages: SolveStage[] = [];
+  if (cleanMoves.length > 0) {
+    stages.push({
+      title: repairedTwist
+        ? 'Bẻ 1 góc & Xoay công thức hoàn thiện'
+        : 'Xoay công thức sửa hết các góc',
+      emoji: '🔧',
+      moves: cleanMoves,
+    });
+  }
+
+  return {
+    ok: true,
+    moves: cleanMoves,
+    actions,
+    stages,
+    repairedTwist,
+  };
+}
+
+/**
+ * Complete 7-stage Layer-by-Layer solver for any valid 3x3 Rubik's Cube,
+ * PLUS optional automatic corner-twist repair for cubes with 1, 2, 3, or 4 physically twisted corners!
+ */
+function solve3x3Cubies(
+  startCubies: CubieState[],
+  allowCornerTwistRepair: boolean
+): RealSolveResult {
+  if (isCubeSolved(startCubies)) {
+    return { ok: true, moves: [], actions: [], stages: [], repairedTwist: null };
+  }
+
   const getCenter = (x: number, y: number, z: number, f: Face) =>
     startCubies.find((c) => c.x === x && c.y === y && c.z === z)!.colors[f];
 
@@ -351,25 +697,26 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
     B: getCenter(0, 0, -1, 'B'),
   };
 
-  const centerSet = new Set(Object.values(target));
-  if (centerSet.size !== 6) {
+  if (new Set(Object.values(target)).size !== 6) {
     return {
       ok: false,
-      error: '6 ô tâm ở giữa 6 mặt phải là 6 màu khác nhau! Bé kiểm tra lại ô chính giữa mỗi mặt nhé.',
+      error:
+        '6 ô tâm ở giữa 6 mặt phải là 6 màu khác nhau! Bé kiểm tra lại ô chính giữa mỗi mặt nhé.',
       moves: [],
+      actions: [],
       stages: [],
     };
   }
 
   let cur = startCubies;
   const stages: SolveStage[] = [];
-  const allMoves: Move[] = [];
+  const preCornerMoves: Move[] = [];
 
   const recordStage = (title: string, emoji: string, stageMoves: Move[]) => {
     const clean = simplifyMoves(stageMoves);
     if (clean.length > 0) {
       stages.push({ title, emoji, moves: clean });
-      allMoves.push(...clean);
+      preCornerMoves.push(...clean);
     }
   };
 
@@ -396,11 +743,10 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
     return c.colors.D === target.D && c.colors[t.sideFace] === target[t.sideFace];
   };
 
-  let crossMoves: Move[] = [];
+  const crossMoves: Move[] = [];
   for (let k = 0; k < 4; k++) {
     const sideColor = target[crossTargets[k].sideFace];
     const findTargetEdgeSig = (s: CubieState[]) => {
-      // Signature = positions + orientations of solved cross edges 0..k-1 plus the k-th target edge
       let sig = '';
       for (let i = 0; i <= k; i++) {
         const sc = target[crossTargets[i].sideFace];
@@ -419,6 +765,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: `Không tìm thấy viên cạnh (${STICKER_NAME_VI[target.D]} - ${STICKER_NAME_VI[sideColor]}). Bé kiểm tra lại các viên cạnh nhé!`,
         moves: [],
+        actions: [],
         stages: [],
       };
     }
@@ -440,6 +787,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: 'Các viên cạnh bị tô lệch nên không tạo được Chữ thập đáy. Bé kiểm tra lại màu nhé!',
         moves: [],
+        actions: [],
         stages: [],
       };
     }
@@ -516,7 +864,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
     );
   };
 
-  let corner1Moves: Move[] = [];
+  const corner1Moves: Move[] = [];
   for (let k = 0; k < 4; k++) {
     const t = cornerTargets[k];
     const findCornerPiece = (s: CubieState[]) =>
@@ -536,11 +884,11 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: `Không tìm thấy viên góc (${STICKER_NAME_VI[target.D]} - ${STICKER_NAME_VI[target[t.fX]]} - ${STICKER_NAME_VI[target[t.fZ]]}). Bé kiểm tra lại các viên góc nhé!`,
         moves: [],
+        actions: [],
         stages: [],
       };
     }
 
-    // If stuck in another unsolved bottom slot (j >= k), kick it out to U layer first!
     if (curPiece.y === -1 && !isCornerSolved(cur, k)) {
       const stuckSlotIdx = cornerTargets.findIndex(
         (ct) => ct.x === curPiece.x && ct.z === curPiece.z
@@ -552,16 +900,9 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
       }
     }
 
-    const macrosForCorner: Move[][] = [
-      ['U'],
-      ["U'"],
-      ['U', 'U'],
-      ...t.insertMacros,
-    ];
-
     const step = bfsWithMacros(
       cur,
-      macrosForCorner,
+      [['U'], ["U'"], ['U', 'U'], ...t.insertMacros],
       (s) => isCornerSolved(s, k),
       (s) => {
         const p = findCornerPiece(s)!;
@@ -575,6 +916,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: 'Có viên góc tầng 1 bị tô sai quy luật màu. Bé kiểm tra lại nhé!',
         moves: [],
+        actions: [],
         stages: [],
       };
     }
@@ -639,7 +981,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
     return c.colors[t.fX] === target[t.fX] && c.colors[t.fZ] === target[t.fZ];
   };
 
-  let midMoves: Move[] = [];
+  const midMoves: Move[] = [];
   for (let k = 0; k < 4; k++) {
     const t = midTargets[k];
     const findMidPiece = (s: CubieState[]) =>
@@ -658,6 +1000,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: `Không tìm thấy viên cạnh tầng 2 (${STICKER_NAME_VI[target[t.fX]]} - ${STICKER_NAME_VI[target[t.fZ]]}). Bé kiểm tra lại màu nhé!`,
         moves: [],
+        actions: [],
         stages: [],
       };
     }
@@ -689,6 +1032,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
         ok: false,
         error: 'Viên cạnh tầng 2 không thể ghép hợp lệ. Bé kiểm tra lại màu đã tô nhé!',
         moves: [],
+        actions: [],
         stages: [],
       };
     }
@@ -738,6 +1082,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
       error:
         'Khối 3×3 có 1 viên cạnh bị lật lẻ (ngoài đời không xoay ra được). Bé kiểm tra lại màu 4 viên cạnh tầng trên nhé!',
       moves: [],
+      actions: [],
       stages: [],
     };
   }
@@ -770,6 +1115,7 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
       ok: false,
       error: 'Các viên cạnh tầng trên bị trùng màu. Bé kiểm tra lại nhé!',
       moves: [],
+      actions: [],
       stages: [],
     };
   }
@@ -797,7 +1143,6 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
     );
   };
 
-  // Pure corner 3-cycle commutators [R, U' L' U] in all 4 orientations (preserve all 4 U edges!)
   const cpMacros: Move[][] = [
     ['R', "U'", "L'", 'U', "R'", "U'", 'L', 'U'],
     ['B', "U'", "F'", 'U', "B'", "U'", 'F', 'U'],
@@ -825,67 +1170,61 @@ function solve3x3Cubies(startCubies: CubieState[]): RealSolveResult {
       error:
         'Khối 3×3 có 2 viên bị tráo chẵn-lẻ bất hợp lệ (ngoài đời không xoay ra được). Bé kiểm tra lại màu các góc tầng trên nhé!',
       moves: [],
+      actions: [],
       stages: [],
     };
   }
   cur = applyMoves(cur, cpStep);
   recordStage('Chặng 6: Đưa 4 Góc Đỉnh Về Đúng Góc', '📐', cpStep);
 
-  // ---------------- STAGE 7: Top (U) Corner Orientation ----------------
-  // Rotate each U corner through UFR (1, 1, 1) and twist with (R' D' R D)x2 or (D' R' D R)x2
-  const twistCW: Move[] = ["R'", "D'", 'R', 'D', "R'", "D'", 'R', 'D'];
-  const twistCCW: Move[] = ["D'", "R'", 'D', 'R', "D'", "R'", 'D', 'R'];
-  let coMoves: Move[] = [];
-
-  for (let i = 0; i < 4; i++) {
-    const ufr = cur.find((cb) => cb.x === 1 && cb.y === 1 && cb.z === 1)!;
-    if (ufr.colors.U !== target.U) {
-      // Try twistCW vs twistCCW to orient UFR.U === target.U
-      const tryCW = applyMoves(cur, twistCW);
-      const ufrCW = tryCW.find((cb) => cb.x === 1 && cb.y === 1 && cb.z === 1)!;
-      if (ufrCW.colors.U === target.U) {
-        cur = tryCW;
-        coMoves.push(...twistCW);
-      } else {
-        cur = applyMoves(cur, twistCCW);
-        coMoves.push(...twistCCW);
-      }
-    }
-    cur = applyMove(cur, 'U');
-    coMoves.push('U');
+  // ---------------- STAGE 7: Top (U) Corner Orientation (+ Optional Twist Repair!) ----------------
+  const stage7 = solveTopLayerCornerTwists(cur, allowCornerTwistRepair);
+  if (!stage7.ok) {
+    return stage7;
   }
 
-  // Verify the entire cube is now 100% solved (checks corner twist parity mod 3!)
-  if (!isCubeSolved(cur)) {
-    return {
-      ok: false,
-      error:
-        'Có 1 viên góc bị xoắn lệch quy luật vật lý (ngoài đời không xoay ra được). Bé kiểm tra lại hướng màu của 4 góc nhé!',
-      moves: [],
-      stages: [],
-    };
-  }
+  const cleanPreMoves = simplifyMoves(preCornerMoves);
+  const fullActions: GuideAction[] = [
+    ...movesToActions(cleanPreMoves),
+    ...stage7.actions,
+  ];
+  const fullMoves = simplifyMoves([...cleanPreMoves, ...stage7.moves]);
 
-  recordStage('Chặng 7: Lật Góc Về Đích Hoàn Chỉnh', '🏆', coMoves);
+  if (stage7.stages.length > 0) {
+    stages.push({
+      title: stage7.repairedTwist
+        ? 'Chặng 7: Bẻ lại 1 góc & Lật về đích'
+        : 'Chặng 7: Lật Góc Về Đích Hoàn Chỉnh',
+      emoji: stage7.repairedTwist ? '🔧' : '🏆',
+      moves: stage7.moves,
+    });
+  }
 
   return {
     ok: true,
-    moves: simplifyMoves(allMoves),
+    moves: fullMoves,
+    actions: fullActions,
     stages,
+    repairedTwist: stage7.repairedTwist ?? null,
   };
 }
 
 /**
  * Main entry point: validates & solves user-painted 2D face grids for 2x2 or 3x3.
+ * Supports `allowCornerTwistRepair` to handle cubes with 1, 2, 3, or 4 physically twisted corners!
  */
 export function solvePaintedCube(
   grids: Record<Face, StickerColor[][]>,
-  size: CubeSize
+  size: CubeSize,
+  options?: { allowCornerTwistRepair?: boolean }
 ): RealSolveResult {
   const countErr = validateColorCounts(grids, size);
   if (countErr) {
-    return { ok: false, error: countErr, moves: [], stages: [] };
+    return { ok: false, error: countErr, moves: [], actions: [], stages: [] };
   }
   const cubies = buildCubiesFromFaceGrids(grids, size);
-  return size === 2 ? solve2x2Cubies(cubies) : solve3x3Cubies(cubies);
+  const repair = options?.allowCornerTwistRepair ?? false;
+  return size === 2
+    ? solve2x2Cubies(cubies, repair)
+    : solve3x3Cubies(cubies, repair);
 }
