@@ -3,6 +3,8 @@ import confetti from 'canvas-confetti';
 import {
   ArrowRight,
   CheckCircle2,
+  GraduationCap,
+  Layers,
   Play,
   RotateCcw,
   Sparkles,
@@ -16,6 +18,7 @@ import type { CubieState, Move } from '../cube/types';
 import { sound } from '../utils/sound';
 import { voice } from '../utils/voice';
 import { MoveControls } from './MoveControls';
+import { RealLayersMode } from './RealLayersMode';
 import { RubikCanvas } from './RubikCanvas';
 import type { RubikCanvasHandle } from './RubikCanvas';
 
@@ -32,6 +35,7 @@ export const LearnMode: React.FC<LearnModeProps> = ({
   completedLessons,
   onLessonCompleted,
 }) => {
+  const [learnTab, setLearnTab] = useState<'real-layers' | 'lessons'>('real-layers');
   const [selectedId, setSelectedId] = useState<string>(LESSONS[0].id);
   const lesson: RubikLesson = useMemo(
     () => LESSONS.find((l) => l.id === selectedId) ?? LESSONS[0],
@@ -217,7 +221,50 @@ export const LearnMode: React.FC<LearnModeProps> = ({
   }, [lesson.id]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div className="flex flex-col gap-4">
+      {/* Sub-navigation: Real-World Layers vs 12 Formula Lessons */}
+      <div className="toy-card rounded-3xl p-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            sound.playPop();
+            setLearnTab('real-layers');
+          }}
+          className={`toy-btn flex-1 py-2.5 px-4 rounded-2xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer ${
+            learnTab === 'real-layers'
+              ? 'bg-emerald-500 text-white border-emerald-700'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          Giải Các Tầng Trong Thực Tế (Tầng 1 → Tầng 2 → Tầng 3)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sound.playPop();
+            setLearnTab('lessons');
+          }}
+          className={`toy-btn flex-1 py-2.5 px-4 rounded-2xl border-2 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer ${
+            learnTab === 'lessons'
+              ? 'bg-violet-500 text-white border-violet-700'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+          }`}
+        >
+          <GraduationCap className="w-4 h-4" />
+          12 Bài Học Công Thức Từng Bước ({completedLessons.length}/{LESSONS.length})
+        </button>
+      </div>
+
+      {learnTab === 'real-layers' ? (
+        <RealLayersMode
+          themeId={themeId}
+          emojiEnabled={emojiEnabled}
+          onPracticeCompleted={onLessonCompleted}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Lesson Roadmap List */}
       <div className="lg:col-span-4 toy-card rounded-3xl p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -419,6 +466,8 @@ export const LearnMode: React.FC<LearnModeProps> = ({
           </div>
         </div>
       </div>
+    </div>
+      )}
     </div>
   );
 };

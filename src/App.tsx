@@ -297,13 +297,15 @@ export function App() {
   const handleLessonCompleted = useCallback(
     (lessonId: string, starsReward: number) => {
       updateActiveProfile((prev) => {
+        const isOfficialLesson = lessonId.startsWith('lesson-');
         const alreadyDone = prev.completedLessons.includes(lessonId);
         return {
           ...prev,
-          stars: prev.stars + (alreadyDone ? 5 : starsReward),
-          completedLessons: alreadyDone
-            ? prev.completedLessons
-            : [...prev.completedLessons, lessonId],
+          stars: prev.stars + (isOfficialLesson && alreadyDone ? 5 : starsReward),
+          completedLessons:
+            isOfficialLesson && !alreadyDone
+              ? [...prev.completedLessons, lessonId]
+              : prev.completedLessons,
           daily: {
             ...prev.daily,
             lessonsOrPatternsToday: prev.daily.lessonsOrPatternsToday + 1,
